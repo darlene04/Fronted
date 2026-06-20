@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import multer from "multer";
 import { ZodError } from "zod";
 
 export class AppError extends Error {
@@ -32,6 +33,13 @@ export function errorMiddleware(
 
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
+      message: error.message
+    });
+    return;
+  }
+
+  if (error instanceof multer.MulterError) {
+    res.status(400).json({
       message: error.message
     });
     return;

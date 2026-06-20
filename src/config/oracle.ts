@@ -36,7 +36,7 @@ export async function executeQuery<T>(
 
   try {
     return await connection.execute(sql, binds, {
-      autoCommit: false,
+      autoCommit: true,
       ...options
     });
   } finally {

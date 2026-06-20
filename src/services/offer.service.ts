@@ -1,14 +1,15 @@
 import oracledb from "oracledb";
 import { withTransaction, executeQuery } from "../config/oracle";
 import { AppError } from "../middlewares/error.middleware";
-import { JobOfferRecord, OfferStatus } from "../types";
+import { JobOfferRecord, OfferStatus, UserRole } from "../types";
+import { readOracleText } from "../utils/oracle";
 
-function mapOffer(row: any): JobOfferRecord {
+async function mapOffer(row: any): Promise<JobOfferRecord> {
   return {
     id: row.ID,
     companyId: row.COMPANY_ID,
     title: row.TITLE,
-    descriptionText: row.DESCRIPTION_TEXT,
+    descriptionText: await readOracleText(row.DESCRIPTION_TEXT),
     fileUrl: row.FILE_URL,
     status: row.STATUS,
     createdAt: row.CREATED_AT,
@@ -45,16 +46,26 @@ class OfferService {
     });
   }
 
-  async list(): Promise<JobOfferRecord[]> {
+  async listForUser(userId: number, role: UserRole): Promise<JobOfferRecord[]> {
+    const whereClause =
+      role === "COMPANY"
+        ? "WHERE COMPANY_ID = :userId"
+        : `WHERE (
+             (STATUS = 'OPEN' AND COMPANY_ID IN (SELECT ID FROM USERS WHERE ROLE = 'COMPANY'))
+             OR COMPANY_ID = :userId
+           )`;
+    const binds = { userId };
+
     const result = await executeQuery<any>(
       `SELECT ID, COMPANY_ID, TITLE, DESCRIPTION_TEXT, FILE_URL, STATUS, CREATED_AT, UPDATED_AT
        FROM JOB_OFFERS
+       ${whereClause}
        ORDER BY CREATED_AT DESC`,
-      {},
+      binds,
       { outFormat: oracledb.OUT_FORMAT_OBJECT }
     );
 
-    return (result.rows ?? []).map(mapOffer);
+    return Promise.all((result.rows ?? []).map(mapOffer));
   }
 
   async getById(offerId: number): Promise<JobOfferRecord | null> {

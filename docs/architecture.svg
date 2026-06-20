@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980" fill="none">
+  <rect width="1440" height="980" fill="#F7F9FF"/>
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#13224A"/>
+      <stop offset="1" stop-color="#6D5EF8"/>
+    </linearGradient>
+    <linearGradient id="soft" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#EEF3FF"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#1B255914" />
+    </filter>
+    <marker id="arrow" markerWidth="14" markerHeight="14" refX="10" refY="7" orient="auto">
+      <path d="M0 0L14 7L0 14V0Z" fill="#4F5BD5"/>
+    </marker>
+  </defs>
+  <text x="72" y="84" fill="#101C44" font-family="Arial, sans-serif" font-size="34" font-weight="700">CareerPath AI • Arquitectura backend y flujo asíncrono</text>
+  <text x="72" y="118" fill="#66739A" font-family="Arial, sans-serif" font-size="18">Modo local y modo OCI comparten el mismo pipeline de análisis y persistencia.</text>
+  <rect x="60" y="160" width="1320" height="310" rx="32" fill="url(#soft)" stroke="#D9E3FF"/>
+  <text x="90" y="205" fill="#101C44" font-family="Arial, sans-serif" font-size="24" font-weight="700">Flujo principal de aplicación</text>
+  <g filter="url(#shadow)">
+    <rect x="90" y="245" width="190" height="120" rx="26" fill="#FFFFFF"/>
+    <text x="118" y="294" fill="#101C44" font-family="Arial, sans-serif" font-size="24" font-weight="700">Frontend</text>
+    <text x="118" y="326" fill="#66739A" font-family="Arial, sans-serif" font-size="18">React / Vite</text>
+    <text x="118" y="352" fill="#66739A" font-family="Arial, sans-serif" font-size="16">Student + Company UI</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="340" y="245" width="230" height="120" rx="26" fill="url(#panel)"/>
+    <text x="372" y="294" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="24" font-weight="700">Express API</text>
+    <text x="372" y="326" fill="#E6E9FF" font-family="Arial, sans-serif" font-size="18">Auth + Upload + CRUD</text>
+    <text x="372" y="352" fill="#E6E9FF" font-family="Arial, sans-serif" font-size="16">JWT / Zod / Multer</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="640" y="205" width="220" height="92" rx="24" fill="#FFFFFF"/>
+    <text x="672" y="245" fill="#101C44" font-family="Arial, sans-serif" font-size="22" font-weight="700">Object Storage</text>
+    <text x="672" y="274" fill="#66739A" font-family="Arial, sans-serif" font-size="16">CV y oferta en PDF/texto</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="640" y="325" width="220" height="92" rx="24" fill="#FFFFFF"/>
+    <text x="672" y="365" fill="#101C44" font-family="Arial, sans-serif" font-size="22" font-weight="700">OCI Queue</text>
+    <text x="672" y="394" fill="#66739A" font-family="Arial, sans-serif" font-size="16">Evento de aplicación</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="930" y="245" width="220" height="120" rx="26" fill="#FFFFFF"/>
+    <text x="962" y="294" fill="#101C44" font-family="Arial, sans-serif" font-size="22" font-weight="700">OCI Function</text>
+    <text x="962" y="324" fill="#66739A" font-family="Arial, sans-serif" font-size="18">Worker serverless</text>
+    <text x="962" y="350" fill="#66739A" font-family="Arial, sans-serif" font-size="16">handler() / retries / batch</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="1210" y="245" width="140" height="120" rx="26" fill="#FFFFFF"/>
+    <text x="1236" y="294" fill="#101C44" font-family="Arial, sans-serif" font-size="22" font-weight="700">Groq</text>
+    <text x="1236" y="324" fill="#66739A" font-family="Arial, sans-serif" font-size="18">LLM API</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="930" y="395" width="220" height="92" rx="24" fill="#FFFFFF"/>
+    <text x="962" y="435" fill="#101C44" font-family="Arial, sans-serif" font-size="22" font-weight="700">Oracle DB</text>
+    <text x="962" y="464" fill="#66739A" font-family="Arial, sans-serif" font-size="16">Resultados + estados + auditoría</text>
+  </g>
+  <path d="M281 305H330" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M571 275H628" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M571 335H628" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M862 371H918V307H920" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M1152 305H1198" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M1280 372V420H1162" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <path d="M930 441H584V335H571" stroke="#4F5BD5" stroke-width="6" marker-end="url(#arrow)"/>
+  <rect x="60" y="520" width="1320" height="180" rx="32" fill="#FFFFFF" stroke="#D9E3FF"/>
+  <text x="90" y="566" fill="#101C44" font-family="Arial, sans-serif" font-size="24" font-weight="700">Flujo de eventos asíncrono</text>
+  <text x="90" y="606" fill="#66739A" font-family="Arial, sans-serif" font-size="18">1. POST /api/applications → guarda Application + ProcessingEvent</text>
+  <text x="90" y="636" fill="#66739A" font-family="Arial, sans-serif" font-size="18">2. API publica mensaje en Queue con { applicationId, eventId }</text>
+  <text x="90" y="666" fill="#66739A" font-family="Arial, sans-serif" font-size="18">3. Worker toma lotes de 25 mensajes, lee CV/oferta, llama a Groq y valida el JSON con Zod</text>
+  <text x="90" y="696" fill="#66739A" font-family="Arial, sans-serif" font-size="18">4. Si falla: retry automático con backoff y requeue sin perder datos</text>
+  <rect x="60" y="740" width="640" height="190" rx="32" fill="#FFFFFF" stroke="#D9E3FF"/>
+  <text x="90" y="786" fill="#101C44" font-family="Arial, sans-serif" font-size="24" font-weight="700">Modo local</text>
+  <text x="90" y="824" fill="#66739A" font-family="Arial, sans-serif" font-size="18">STORAGE_DRIVER=local</text>
+  <text x="90" y="852" fill="#66739A" font-family="Arial, sans-serif" font-size="18">QUEUE_DRIVER=local</text>
+  <text x="90" y="880" fill="#66739A" font-family="Arial, sans-serif" font-size="18">Embedded worker o npm run worker:dev</text>
+  <text x="90" y="908" fill="#66739A" font-family="Arial, sans-serif" font-size="18">Ideal para demo, pruebas rápidas y hackathon local</text>
+  <rect x="740" y="740" width="640" height="190" rx="32" fill="#FFFFFF" stroke="#D9E3FF"/>
+  <text x="770" y="786" fill="#101C44" font-family="Arial, sans-serif" font-size="24" font-weight="700">Modo OCI</text>
+  <text x="770" y="824" fill="#66739A" font-family="Arial, sans-serif" font-size="18">STORAGE_DRIVER=oci</text>
+  <text x="770" y="852" fill="#66739A" font-family="Arial, sans-serif" font-size="18">QUEUE_DRIVER=oci</text>
+  <text x="770" y="880" fill="#66739A" font-family="Arial, sans-serif" font-size="18">fn deploy + trigger de OCI Queue hacia OCI Function</text>
+  <text x="770" y="908" fill="#66739A" font-family="Arial, sans-serif" font-size="18">Mismo handler(), misma validación, infraestructura administrada</text>
+</svg>

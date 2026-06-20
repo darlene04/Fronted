@@ -1,20 +1,51 @@
-version: "3.9"
-
 services:
+  oracle:
+    image: container-registry.oracle.com/database/free:latest
+    environment:
+      ORACLE_PWD: oracle
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD-SHELL", "echo exit | sqlplus -L system/oracle@localhost/FREEPDB1 | grep -q 'Connected to'"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
   api:
     build: .
     ports:
       - "${PORT:-3000}:3000"
     env_file:
       - .env
+    environment:
+      DB_CONNECTION_STRING: oracle/FREEPDB1
     volumes:
       - ./uploads:/app/uploads
-    command: npm run dev
+    command: npm start
+    depends_on:
+      oracle:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   worker:
     build: .
     env_file:
       - .env
+    environment:
+      DB_CONNECTION_STRING: oracle/FREEPDB1
     volumes:
       - ./uploads:/app/uploads
-    command: npm run worker:dev
+    command: npm run worker
+    depends_on:
+      oracle:
+        condition: service_healthy
+
+volumes:
+  oracle-data:

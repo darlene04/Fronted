@@ -55,6 +55,16 @@ export interface ApplicationRecord {
   updatedAt: Date;
 }
 
+export interface ApplicationSummaryRecord {
+  id: number;
+  studentId: number;
+  offerId: number;
+  status: ApplicationStatus;
+  score: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface AiMissingSkill {
   skill: string;
   importance: "alta" | "media" | "baja";

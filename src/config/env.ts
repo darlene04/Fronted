@@ -32,7 +32,10 @@ const envSchema = z.object({
   GROQ_API_URL: z.string().url().default("https://api.groq.com/openai/v1/chat/completions"),
   GROQ_MAX_RETRIES: z.coerce.number().default(3),
   GROQ_INITIAL_BACKOFF_MS: z.coerce.number().default(1000),
+  WORKER_MAX_RETRIES: z.coerce.number().default(3),
+  WORKER_RETRY_DELAY_SECONDS: z.coerce.number().default(30),
   FUNCTION_POLL_INTERVAL_MS: z.coerce.number().default(3000),
+  EMBEDDED_WORKER_ENABLED: z.coerce.boolean().default(true),
   CORS_ORIGIN: z.string().default("*")
 });
 

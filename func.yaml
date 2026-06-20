@@ -1,0 +1,9 @@
+schema_version: 20180708
+name: careerpath-ai-worker
+version: 0.0.1
+runtime: node
+build_image: fnproject/node:20-dev
+run_image: fnproject/node:20
+entrypoint: node dist/functions/ociQueueHandler.js
+memory: 512
+timeout: 120

@@ -7,6 +7,9 @@ import { objectStorageService } from "../services/objectStorage.service";
 import { offerService } from "../services/offer.service";
 import { queueService } from "../services/queue.service";
 import { AppError } from "../middlewares/error.middleware";
+import { readOracleText } from "../utils/oracle";
+
+const BATCH_SIZE = 25;
 
 async function resolveOfferText(offerId: number): Promise<string> {
   const offer = await offerService.getById(offerId);
@@ -39,8 +42,9 @@ async function resolveCvText(applicationId: number): Promise<string> {
     throw new AppError("Application not found", 404);
   }
 
-  if (row.CV_TEXT?.trim()) {
-    return row.CV_TEXT;
+  const cvText = await readOracleText(row.CV_TEXT);
+  if (cvText?.trim()) {
+    return cvText;
   }
 
   if (row.CV_FILE_URL) {
@@ -85,6 +89,27 @@ export async function processOneMessage(): Promise<boolean> {
     return true;
   } catch (error) {
     console.error(`[worker] application ${applicationId} failed`, error);
+
+    const event = await applicationService.getProcessingEvent(eventId);
+    const failedAttempt = (event?.retryCount ?? 0) + 1;
+    if (event && failedAttempt < env.WORKER_MAX_RETRIES) {
+      await applicationService.incrementRetry(eventId, applicationId, String(error));
+      try {
+        await queueService.retryLater(message, env.WORKER_RETRY_DELAY_SECONDS);
+      } catch (retryError) {
+        console.error(`[worker] application ${applicationId} retry scheduling failed`, retryError);
+        await applicationService.failProcessing(eventId, applicationId, String(retryError), {
+          countAttempt: false
+        });
+        await queueService.ack(message.receipt);
+        return true;
+      }
+      console.log(
+        `[worker] application ${applicationId} scheduled retry ${failedAttempt}/${env.WORKER_MAX_RETRIES}`
+      );
+      return true;
+    }
+
     await applicationService.failProcessing(eventId, applicationId, String(error));
     await queueService.ack(message.receipt);
     return true;
@@ -102,9 +127,20 @@ async function loop(): Promise<void> {
   console.log("[worker] polling started");
 
   while (true) {
-    const processed = await processOneMessage();
-    if (!processed) {
+    let processed = 0;
+
+    for (let i = 0; i < BATCH_SIZE; i += 1) {
+      const didProcess = await processOneMessage();
+      if (!didProcess) {
+        break;
+      }
+      processed += 1;
+    }
+
+    if (processed === 0) {
       await new Promise((resolve) => setTimeout(resolve, env.FUNCTION_POLL_INTERVAL_MS));
+    } else {
+      console.log(`[worker] batch processed ${processed} messages`);
     }
   }
 }

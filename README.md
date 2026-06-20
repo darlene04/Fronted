@@ -3,13 +3,17 @@
 Backend de `CareerPath AI`, proyecto para `HACK//UTEC`. Este servicio permite:
 
 - registrar usuarios con rol `STUDENT` y `COMPANY`
-- crear ofertas laborales
+- crear ofertas laborales y revisiones privadas
 - crear postulaciones con CV en texto o PDF
-- procesar el analisis de compatibilidad de forma asincrona
+- procesar el análisis de compatibilidad de forma asíncrona
 - exponer resultados privados al estudiante
 - exponer ranking privado solo a la empresa
 
-## 1. Arquitectura
+## Arquitectura
+
+Diagrama visual:
+
+![Arquitectura CareerPath AI](./docs/architecture.svg)
 
 Flujo principal:
 
@@ -17,115 +21,81 @@ Flujo principal:
 
 Responsabilidades:
 
-- `Backend API`: autenticacion, validacion, autorizacion, carga de archivos, creacion de ofertas y postulaciones.
+- `Backend API`: autenticación, validación, autorización, carga de archivos, creación de ofertas y postulaciones.
 - `Object Storage`: almacenamiento del CV y PDF de la oferta.
-- `OCI Queue`: desacopla la creacion de la postulacion del analisis IA.
-- `OCI Function/Worker`: consume eventos, ejecuta el analisis y persiste resultados.
+- `OCI Queue`: desacopla la creación de la postulación del análisis IA.
+- `OCI Function/Worker`: consume eventos, ejecuta el análisis y persiste resultados.
 - `Groq API`: calcula compatibilidad, fortalezas, brechas y ruta de aprendizaje.
-- `Oracle Database`: persistencia relacional y auditoria de procesamiento.
+- `Oracle Database`: persistencia relacional y auditoría de procesamiento.
 
-## 2. Requisitos previos
+## Procesamiento por lotes y resiliencia
 
-Necesitas tener instalado:
+El worker procesa eventos en lotes y evita pérdida de datos:
+
+- `BATCH_SIZE = 25` en [processApplication.function.ts](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend/src/functions/processApplication.function.ts:1)
+- retry automático con `WORKER_MAX_RETRIES`
+- requeue diferido con `WORKER_RETRY_DELAY_SECONDS`
+- backoff exponencial de Groq con `GROQ_INITIAL_BACKOFF_MS`
+- fallback a `FAILED` si se agotan los intentos
+- `RAW_RESPONSE` del LLM guardado para auditoría
+
+## Validación del payload LLM
+
+La respuesta JSON de Groq se valida con `Zod` antes de persistirse:
+
+- `compatibilityScore`: número entre `0` y `100`
+- `strengths`: `string[]`
+- `missingSkills`: array con `skill`, `importance`, `reason`
+- `learningPath`: array con `step`, `title`, `description`, `estimatedTime`, `resources`
+- `studentRecommendation`: `string`
+- `companySummary`: `string`
+
+Si la validación falla, se lanza error y entra al mecanismo existente de retry automático.
+
+## Requisitos previos
 
 - `Node.js 20+`
 - `npm`
 - `Docker`
 - una cuenta en `Groq Cloud`
 
-Nota:
+## Entregable limpio
 
-- En desarrollo local, este proyecto usa `STORAGE_DRIVER=local` y `QUEUE_DRIVER=local`.
-- Oracle se puede levantar en Docker.
-- No necesitas tener `sqlplus` instalado en macOS si lo ejecutarás dentro del contenedor Oracle.
+### `.gitignore`
 
-## 3. Entrar al proyecto
+El proyecto ya excluye correctamente:
 
-```bash
-cd "C:\Users\Darlene\Downloads\HACKATON_CLOUD\hackcloud\backend"
-```
+- `node_modules/`
+- `dist/`
+- `.env`
+- `uploads/`
 
-## 4. Levantar Oracle en Docker
+Archivo relevante:
 
-### 4.1 Crear el contenedor
+- [.gitignore](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend/.gitignore:1)
 
-```bash
-docker run -d \
-  --name oracle-free \
-  -p 1521:1521 \
-  -e ORACLE_PWD=oracle \
-  container-registry.oracle.com/database/free:latest
-```
+### Generar zip limpio
 
-### 4.2 Esperar a que Oracle termine de iniciar
+Desde [backend](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend):
 
 ```bash
-docker logs -f oracle-free
+zip -r ../careerpath-ai-backend-clean.zip . \
+  -x "node_modules/*" "dist/*" ".env" ".env.*" "uploads/*" ".git/*" ".DS_Store"
 ```
 
-Cuando veas que la base ya esta lista, detienes el seguimiento con `Ctrl+C`.
+Si quieres conservar `.env.example`, esta exclusión ya lo permite porque el archivo se llama distinto de `.env`.
 
-## 5. Crear el esquema Oracle
-
-### 5.1 Copiar el script SQL al contenedor
+## Instalación
 
 ```bash
-docker cp "C:\Users\Darlene\Downloads\HACKATON_CLOUD\hackcloud\backend\sql\schema.sql" oracle-free:/tmp/schema.sql
-```
-
-### 5.2 Entrar al contenedor
-
-```bash
-docker exec -it oracle-free bash
-```
-
-### 5.3 Abrir `sqlplus`
-
-```bash
-sqlplus system/oracle@localhost/FREEPDB1
-```
-
-### 5.4 Ejecutar el script
-
-```sql
-@/tmp/schema.sql
-```
-
-### 5.5 Verificar las tablas
-
-```sql
-SELECT table_name FROM user_tables;
-```
-
-Debes ver al menos estas tablas:
-
-- `USERS`
-- `JOB_OFFERS`
-- `APPLICATIONS`
-- `AI_ANALYSIS_RESULTS`
-- `PROCESSING_EVENTS`
-
-### 5.6 Salir de `sqlplus` y del contenedor
-
-```sql
-exit
-```
-
-```bash
-exit
-```
-
-## 6. Crear y configurar `.env`
-
-### 6.1 Crear el archivo
-
-```bash
+cd backend
+npm install
 cp .env.example .env
 ```
 
-### 6.2 Editar `.env`
+## Variables de entorno
 
-Usa una configuracion minima como esta:
+Configuración mínima:
 
 ```env
 PORT=3000
@@ -151,56 +121,74 @@ GROQ_API_URL=https://api.groq.com/openai/v1/chat/completions
 GROQ_MAX_RETRIES=3
 GROQ_INITIAL_BACKOFF_MS=1000
 
+WORKER_MAX_RETRIES=3
+WORKER_RETRY_DELAY_SECONDS=30
 FUNCTION_POLL_INTERVAL_MS=3000
+EMBEDDED_WORKER_ENABLED=true
 CORS_ORIGIN=*
 ```
 
-## 7. Obtener la API key de Groq
+## Oracle local
 
-### 7.1 Crear cuenta o iniciar sesion
+Puedes usar `docker compose` o `docker run`.
 
-Entra a:
-
-- `https://console.groq.com`
-
-### 7.2 Crear una API key
-
-Ve a:
-
-- `https://console.groq.com/keys`
-
-Crea una nueva key y copiala en tu `.env`:
-
-```env
-GROQ_API_KEY=tu_api_key_real
-```
-
-Notas:
-
-- Groq tiene `free tier`, pero no debes asumir uso gratuito ilimitado.
-- Dependiendo del momento, puede haber creditos promocionales o limites del plan.
-
-## 8. Instalar dependencias
+### Opción `docker compose`
 
 ```bash
-npm install
+docker compose up -d oracle
+docker compose cp ./sql/schema.sql oracle:/tmp/schema.sql
+docker compose exec oracle sqlplus system/oracle@localhost/FREEPDB1 @/tmp/schema.sql
 ```
 
-## 9. Validar TypeScript
+### Opción `docker run`
 
 ```bash
-npm run check
+docker run -d \
+  --name oracle-free \
+  -p 1521:1521 \
+  -e ORACLE_PWD=oracle \
+  container-registry.oracle.com/database/free:latest
 ```
 
-## 10. Levantar la API
+Luego:
+
+```bash
+docker cp ./sql/schema.sql oracle-free:/tmp/schema.sql
+docker exec -it oracle-free bash
+sqlplus system/oracle@localhost/FREEPDB1
+@/tmp/schema.sql
+```
+
+## Ejecución local
+
+### API
 
 ```bash
 npm run dev
 ```
 
-Si todo va bien, la API quedara escuchando en `http://localhost:3000`.
+### Worker local
 
-## 11. Verificar que la API responde
+Tienes dos modos válidos:
+
+1. `Embedded worker`
+
+- Usa `QUEUE_DRIVER=local`
+- Usa `EMBEDDED_WORKER_ENABLED=true`
+- Se activa automáticamente al levantar la API
+
+2. Worker separado
+
+```bash
+npm run worker:dev
+```
+
+Resumen:
+
+- `worker:dev` es el runner de desarrollo explícito
+- `handler()` es el entrypoint serverless para OCI Functions en producción
+
+## Healthcheck
 
 ```bash
 curl http://localhost:3000/health
@@ -212,224 +200,173 @@ Respuesta esperada:
 {"ok":true,"service":"CareerPath AI backend"}
 ```
 
-## 12. Levantar el worker
+## Despliegue como OCI Function real
 
-Abre otra terminal y ejecuta:
+Archivos incluidos:
+
+- [func.yaml](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend/func.yaml:1)
+- [ociQueueHandler.ts](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend/src/functions/ociQueueHandler.ts:1)
+- [processApplication.function.ts](C:/Users/Darlene/Downloads/HACKATON_CLOUD/hackcloud/backend/src/functions/processApplication.function.ts:1)
+
+### Qué hace cada pieza
+
+- `processApplication.function.ts`: contiene la lógica de negocio y exporta `handler()`
+- `ociQueueHandler.ts`: envuelve `handler()` para el runtime de OCI Functions con `@fnproject/fdk`
+- `func.yaml`: define runtime `node`, imágenes de build/run y entrypoint
+
+### Build local previo
 
 ```bash
-npm run worker:dev
+npm install
+npm run build
 ```
 
-Este worker simula la `OCI Function` y consume los eventos de la cola local.
+### Deploy con `fn deploy`
 
-## 13. Probar el flujo completo
+Asumiendo que ya configuraste `fn` CLI, contexto OCI y application:
 
-### 13.1 Registrar una empresa
+```bash
+fn -v deploy --app <oci-functions-app-name>
+```
+
+### Variables para la Function
+
+Configura las variables de entorno necesarias en OCI Functions:
+
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_CONNECTION_STRING`
+- `STORAGE_DRIVER=oci`
+- `QUEUE_DRIVER=oci`
+- `OCI_REGION`
+- `OCI_TENANCY_ID`
+- `OCI_USER_ID`
+- `OCI_FINGERPRINT`
+- `OCI_PRIVATE_KEY_PATH` o el mecanismo equivalente que uses en la imagen
+- `OCI_OBJECT_STORAGE_NAMESPACE`
+- `OCI_OBJECT_STORAGE_BUCKET`
+- `OCI_QUEUE_ID`
+- `OCI_QUEUE_ENDPOINT`
+- `GROQ_API_KEY`
+- `GROQ_MODEL`
+- `GROQ_API_URL`
+- `GROQ_MAX_RETRIES`
+- `GROQ_INITIAL_BACKOFF_MS`
+- `WORKER_MAX_RETRIES`
+- `WORKER_RETRY_DELAY_SECONDS`
+
+### Conectar OCI Queue como trigger
+
+Flujo recomendado:
+
+1. La API publica mensajes en `OCI Queue`
+2. Configuras una suscripción/trigger desde `OCI Queue` hacia la Function
+3. La Function se invoca y ejecuta `handler()`
+4. La Function actualiza `APPLICATIONS`, `PROCESSING_EVENTS` y `AI_ANALYSIS_RESULTS`
+
+La configuración exacta del trigger puede hacerse desde la consola OCI según la región y el servicio de eventos/cola habilitado, pero el contrato del backend ya queda listo:
+
+- el producer envía `{ applicationId, eventId }`
+- la lógica serverless reutiliza el mismo `handler()`
+
+## Endpoints
+
+### Auth
 
 ```bash
 curl -X POST http://localhost:3000/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
-    "name":"UTEC Company",
-    "email":"company@utec.pe",
-    "password":"secret123",
-    "role":"COMPANY"
-  }'
-```
-
-### 13.2 Registrar un estudiante
-
-```bash
-curl -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name":"Ana Student",
-    "email":"ana@utec.pe",
+    "name":"Alice Student",
+    "email":"alice@example.com",
     "password":"secret123",
     "role":"STUDENT"
   }'
 ```
 
-### 13.3 Hacer login de la empresa
-
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{
-    "email":"company@utec.pe",
+    "email":"alice@example.com",
     "password":"secret123"
   }'
 ```
 
-Guarda el valor de `token` como `COMPANY_TOKEN`.
-
-### 13.4 Hacer login del estudiante
+### Usuario actual
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email":"ana@utec.pe",
-    "password":"secret123"
-  }'
+curl http://localhost:3000/api/users/me \
+  -H "Authorization: Bearer TOKEN"
 ```
 
-Guarda el valor de `token` como `STUDENT_TOKEN`.
-
-### 13.5 Crear una oferta laboral
+### Crear oferta laboral
 
 ```bash
 curl -X POST http://localhost:3000/api/jobs/offers \
   -H "Authorization: Bearer COMPANY_TOKEN" \
   -F "title=Backend Engineer Intern" \
-  -F "descriptionText=Buscamos estudiante con Node.js, Express, TypeScript, SQL, Docker y APIs REST."
+  -F "descriptionText=Buscamos estudiante con Node.js, SQL y APIs REST" \
+  -F "status=OPEN"
 ```
 
-Si quieres subir PDF:
+### Crear postulación
 
-```bash
-curl -X POST http://localhost:3000/api/jobs/offers \
-  -H "Authorization: Bearer COMPANY_TOKEN" \
-  -F "title=Backend Engineer Intern" \
-  -F "file=@./job-offer.pdf"
-```
-
-### 13.6 Crear una postulacion
+Modo público:
 
 ```bash
 curl -X POST http://localhost:3000/api/applications \
   -H "Authorization: Bearer STUDENT_TOKEN" \
   -F "offerId=1" \
-  -F "cvText=Soy estudiante de ingenieria con experiencia en Node.js, Express, TypeScript, SQL y proyectos con Docker."
+  -F "cvText=Estudiante de ingeniería con experiencia en Node.js y SQL"
 ```
 
-Si quieres subir PDF:
+Modo privado:
 
 ```bash
 curl -X POST http://localhost:3000/api/applications \
   -H "Authorization: Bearer STUDENT_TOKEN" \
-  -F "offerId=1" \
-  -F "cvFile=@./cv.pdf"
+  -F "opportunityTitle=Backend Engineer Intern" \
+  -F "jobText=Buscamos estudiante con Node.js, Docker y APIs REST" \
+  -F "cvText=Estudiante de ingeniería con experiencia en Node.js y SQL"
 ```
 
-### 13.7 Consultar el estado de la postulacion
-
-```bash
-curl http://localhost:3000/api/applications/1/status \
-  -H "Authorization: Bearer STUDENT_TOKEN"
-```
-
-### 13.8 Consultar el resultado del estudiante
+### Consultar resultado propio
 
 ```bash
 curl http://localhost:3000/api/applications/1/result \
   -H "Authorization: Bearer STUDENT_TOKEN"
 ```
 
-El estudiante solo puede ver:
-
-- porcentaje de compatibilidad
-- fortalezas
-- habilidades faltantes
-- ruta de aprendizaje
-- recomendacion final
-
-### 13.9 Consultar postulaciones de la empresa
-
-```bash
-curl http://localhost:3000/api/company/offers/1/applications \
-  -H "Authorization: Bearer COMPANY_TOKEN"
-```
-
-### 13.10 Consultar ranking privado de la empresa
+### Ver ranking privado
 
 ```bash
 curl http://localhost:3000/api/company/offers/1/ranking \
   -H "Authorization: Bearer COMPANY_TOKEN"
 ```
 
-## 14. Reglas de privacidad
+## Privacidad
 
 - Un estudiante solo puede ver sus propias postulaciones.
+- Un estudiante puede ver ofertas públicas de empresa y sus propias oportunidades privadas.
 - Un estudiante no puede ver rankings globales.
 - Solo usuarios con rol `COMPANY` pueden acceder al ranking privado.
 - El `companySummary` solo se expone en endpoints de empresa.
 
-## 15. Reintentos y resiliencia
+## Docker
 
-- El analisis IA se ejecuta fuera del request HTTP.
-- `llm.service.ts` implementa hasta `3` intentos contra Groq.
-- El backoff es exponencial usando `GROQ_INITIAL_BACKOFF_MS`.
-- Si Groq falla definitivamente, la postulacion pasa a estado `FAILED`.
-- `PROCESSING_EVENTS` guarda estado, reintentos y ultimo error.
-- `AI_ANALYSIS_RESULTS.RAW_RESPONSE` conserva la respuesta cruda del LLM para auditoria.
-
-## 16. Comandos utiles
-
-Modo desarrollo API:
-
-```bash
-npm run dev
-```
-
-Worker en desarrollo:
-
-```bash
-npm run worker:dev
-```
-
-Chequeo TypeScript:
-
-```bash
-npm run check
-```
-
-Build:
-
-```bash
-npm run build
-```
-
-Start compilado:
-
-```bash
-npm run start
-```
-
-Worker compilado:
-
-```bash
-npm run worker
-```
-
-## 17. Docker para API y worker
-
-Si quieres levantar API y worker con Docker Compose:
+Levantar API, worker y Oracle:
 
 ```bash
 docker compose up --build
 ```
 
-Nota:
-
-- Aun necesitas Oracle accesible y un `.env` correcto.
-- En desarrollo local, el backend esta preparado para usar almacenamiento y cola en modo local.
-
-## 18. Script SQL incluido
-
-El archivo `C:\Users\Darlene\Downloads\HACKATON_CLOUD\hackcloud\backend\sql\schema.sql` crea:
-
-- `USERS`
-- `JOB_OFFERS`
-- `APPLICATIONS`
-- `AI_ANALYSIS_RESULTS`
-- `PROCESSING_EVENTS`
-- secuencias para IDs
-
-## 19. Estructura del proyecto
+## Estructura
 
 ```text
 backend/
+├── docs/
+│   └── architecture.svg
 ├── src/
 │   ├── app.ts
 │   ├── server.ts
@@ -443,6 +380,7 @@ backend/
 │   └── types/
 ├── sql/
 ├── uploads/
+├── func.yaml
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example

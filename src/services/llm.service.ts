@@ -1,6 +1,30 @@
 import { env } from "../config/env";
 import { AppError } from "../middlewares/error.middleware";
 import { AiAnalysisPayload } from "../types";
+import { z } from "zod";
+
+const aiAnalysisSchema = z.object({
+  compatibilityScore: z.number().min(0).max(100),
+  strengths: z.array(z.string().min(1)),
+  missingSkills: z.array(
+    z.object({
+      skill: z.string().min(1),
+      importance: z.enum(["alta", "media", "baja"]),
+      reason: z.string().min(1)
+    })
+  ),
+  learningPath: z.array(
+    z.object({
+      step: z.number().int().positive(),
+      title: z.string().min(1),
+      description: z.string().min(1),
+      estimatedTime: z.string().min(1),
+      resources: z.array(z.string().min(1))
+    })
+  ),
+  studentRecommendation: z.string().min(1),
+  companySummary: z.string().min(1)
+});
 
 const promptTemplate = `Analiza el CV del estudiante y la oferta laboral. Devuelve unicamente JSON valido con esta estructura:
 {
@@ -89,6 +113,9 @@ class LlmService {
 
         if (!response.ok) {
           const errorBody = await response.text();
+          if (response.status === 429) {
+            backoff = Math.max(backoff, 5000);
+          }
           throw new Error(`Groq error ${response.status}: ${errorBody}`);
         }
 
@@ -96,7 +123,7 @@ class LlmService {
           choices?: Array<{ message?: { content?: string } }>;
         };
         const rawResponse = data.choices?.[0]?.message?.content ?? "";
-        const parsed = JSON.parse(extractJson(rawResponse)) as AiAnalysisPayload;
+        const parsed = aiAnalysisSchema.parse(JSON.parse(extractJson(rawResponse))) as AiAnalysisPayload;
 
         return { parsed, rawResponse };
       } catch (error) {

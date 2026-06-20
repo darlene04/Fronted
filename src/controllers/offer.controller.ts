@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { offerService } from "../services/offer.service";
@@ -22,30 +23,41 @@ class OfferController {
     let fileUrl: string | null = null;
     let descriptionText = body.descriptionText ?? null;
 
-    if (req.file) {
-      fileUrl = await objectStorageService.uploadFile({
-        localFilePath: req.file.path,
-        originalName: req.file.originalname
+    try {
+      if (req.file) {
+        fileUrl = await objectStorageService.uploadFile({
+          localFilePath: req.file.path,
+          originalName: req.file.originalname
+        });
+
+        if (!descriptionText) {
+          descriptionText = await parseUploadedFile(req.file.path, req.file.mimetype);
+        }
+      }
+
+      const result = await offerService.create({
+        companyId: req.user.id,
+        title: body.title,
+        descriptionText,
+        fileUrl,
+        status: body.status ?? "OPEN"
       });
 
-      if (!descriptionText) {
-        descriptionText = await parseUploadedFile(req.file.path, req.file.mimetype);
+      res.status(201).json(result);
+    } finally {
+      if (req.file) {
+        await fs.unlink(req.file.path).catch(() => undefined);
       }
     }
-
-    const result = await offerService.create({
-      companyId: req.user.id,
-      title: body.title,
-      descriptionText,
-      fileUrl,
-      status: body.status ?? "OPEN"
-    });
-
-    res.status(201).json(result);
   }
 
-  async list(_req: Request, res: Response): Promise<void> {
-    const offers = await offerService.list();
+  async list(req: Request, res: Response): Promise<void> {
+    const authReq = req as AuthenticatedRequest;
+    if (!authReq.user) {
+      throw new AppError("Unauthorized", 401);
+    }
+
+    const offers = await offerService.listForUser(authReq.user.id, authReq.user.role);
     res.json(offers);
   }
 
